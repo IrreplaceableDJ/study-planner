@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Focus Study Planner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f4ee;--card:#fff;--ink:#1d1d1b;--mute:#76746c;--line:#e4e1d6;--acc:#4a5a1c;--accbg:#eef0dc;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#131311;--card:#1e1e1b;--ink:#ecebe4;--mute:#9a988e;--line:#34332e;--acc:#a9c24f;--accbg:#2a3017;--on:#14140f}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:99px}
+button.p{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0}
+.wrap{display:grid;grid-template-columns:1fr 360px;gap:18px;padding:18px;max-width:1400px;margin:auto}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.pl{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px 14px 0 0;overflow:hidden}
+.pl iframe,#yt{position:absolute;inset:0;width:100%;height:100%;border:0}
+.shield{position:absolute;inset:0;z-index:2;cursor:pointer}
+.msg{position:absolute;inset:0;z-index:3;display:none;place-items:center;text-align:center;color:#ddd;background:#000d;padding:24px}
+.cb{display:flex;align-items:center;gap:10px;background:#16160f;color:#eee;padding:10px 14px;border-radius:0 0 14px 14px;flex-wrap:wrap}
+.cb button{background:none;border:0;color:#eee;padding:4px 8px;font-size:15px}
+.cb .tm{font:13px ui-monospace,Menlo,monospace;white-space:nowrap}
+.cb input[type=range]{flex:1;min-width:120px;accent-color:#a9c24f}
+.pl:fullscreen{border-radius:0;display:flex;flex-direction:column;aspect-ratio:auto;background:#000}
+.ttl{font-size:24px;margin:18px 0 6px}
+.pill{display:inline-block;background:var(--accbg);color:var(--acc);padding:3px 11px;border-radius:99px;font-size:13px;font-weight:600;margin-right:6px}
+.hint{color:var(--mute);font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;max-height:calc(100vh - 100px);overflow:auto;position:sticky;top:10px}
+@media(max-width:900px){.panel{position:static;max-height:none}}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tabs button{padding:5px 13px}.tabs .on{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.l{display:flex;gap:10px;align-items:center;padding:8px 4px;border-top:1px solid var(--line);cursor:pointer;border-radius:8px}
+.l:hover,.l.on{background:var(--accbg)}
+.l .n{width:22px;text-align:right;color:var(--mute);font-size:13px;flex:none}
+.th{position:relative;width:84px;height:48px;border-radius:6px;background:#222 center/cover;flex:none;overflow:hidden}
+.th b{position:absolute;right:3px;bottom:3px;background:#000b;color:#fff;font-size:11px;padding:0 4px;border-radius:3px;font-weight:500}
+.l .tt{flex:1;font-size:14px}.l.done .tt{color:var(--mute);text-decoration:line-through}
+.l .ck{color:var(--acc);font-weight:700;width:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+#setup{max-width:760px;margin:24px auto;padding:0 16px}
+textarea{width:100%;height:300px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;font:13px/1.5 ui-monospace,Menlo,monospace}
+input[type=number]{width:80px;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.err{color:#c0392b}
+body.focus header,body.focus .panel,body.focus .hint.x{display:none}
+body.focus{background:#000;color:#bbb}body.focus .wrap{display:block;max-width:1100px}
+body.focus .ttl{font-size:16px;color:#888}
+#exitf{display:none;position:fixed;top:10px;right:10px;z-index:9}body.focus #exitf{display:block}
+</style>
+</head>
+<body>
+<button id="exitf">Exit focus (Esc)</button>
+
+<section id="setup">
+<h1>Focus Study Planner</h1>
+<p class="hint">Paste a YouTube link, then its timestamped topics under it (<code>12:30 Topic</code> or <code>19:10 - 41:00 Topic</code>). Add more videos the same way. Optional <b>END 1:45:00</b> line sets where a video's last topic stops (default +10 min).</p>
+<textarea id="raw" spellcheck="false" placeholder="https://youtu.be/XXXXXXXXXXX | Video name
+0:00 Introduction
+4:30 Next topic
+END 1:45:00"></textarea>
+<div class="row"><label>Minutes per day <input type="number" id="tgt" value="90" min="20" max="300"></label><span class="hint">Days flex about ±25% to avoid awkward cuts.</span></div>
+<div id="err" class="err"></div>
+<button class="p" id="build">Build plan</button>
+</section>
+
+<section id="app" hidden>
+<header><h1>Study plan</h1><div class="row" style="margin:0"><button id="focusb">Focus mode</button><button id="edit">Edit topics</button></div></header>
+<div class="wrap">
+<main>
+<div class="pl" id="pl">
+<div id="yt"></div><div class="shield" id="shield"></div>
+<div class="msg" id="msg"><div id="msgt"></div></div>
+</div>
+<div class="cb">
+<button id="pp" title="Play/Pause (Space)">▶</button>
+<button id="b10" title="Back 10s (←)">↺10</button><button id="f10" title="Forward 10s (→)">10↻</button>
+<span class="tm" id="tm">0:00 / 0:00</span>
+<input type="range" id="sk" min="0" max="1000" value="0">
+<button id="sp" title="Speed">1x</button><button id="mu" title="Mute">🔊</button><button id="fs" title="Fullscreen">⛶</button>
+</div>
+<h2 class="ttl" id="ttl">Pick a lesson</h2>
+<div><span class="pill" id="dur"></span><span class="pill" id="rng"></span><span class="hint" id="vn"></span></div>
+<div class="row"><button class="p" id="dn">Mark as completed</button><button id="prev">‹ Prev</button><button id="nx">Next ›</button>
+<label class="hint"><input type="checkbox" id="au" checked> Autoplay next lesson</label></div>
+<div class="hint x">Keys: Space play/pause · ← → ±10s · F focus · M mute</div>
+</main>
+<aside class="panel"><b id="pt"></b><div class="hint" id="prog"></div><div class="tabs" id="tabs"></div><div id="ls"></div></aside>
+</div>
+</section>
+
+<script>
+(function(){
+var K='fsp_v2',S={raw:'',tgt:90,days:[],done:{},cur:null,day:0,rate:1,auto:true,mute:false},flat=[],P=null,ready=false,fired=false,loadedAt=0,RATES=[1,1.25,1.5,1.75,2,0.75];
+var $=function(i){return document.getElementById(i)};
+function load(){try{var v=localStorage.getItem(K);if(v)S=Object.assign(S,JSON.parse(v))}catch(e){}}
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+function sec(t){var r=0;t.split(':').forEach(function(x){r=r*60+Number(x)});return r}
+function fmt(s){s=Math.max(0,Math.round(s));var h=Math.floor(s/3600),m=Math.floor(s%3600/60),c=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(c).padStart(2,'0')}
+function mins(s){var m=Math.round(s/60);return m<1?'<1m':m+'m'}
+var TS='(\\d{1,2}(?::\\d{2}){1,2})';
+var RX=new RegExp('^\\s*[\\[(]?'+TS+'[\\])]?\\s*(?:(?:-|–|—|to)\\s*[\\[(]?'+TS+'[\\])]?)?\\s*[-–—:.)]*\\s*(.*)$','i');
+function parse(raw){
+var vids=[],v=null,tg=S.tgt*60,out=[];
+raw.split('\n').forEach(function(l){
+l=l.trim();if(!l)return;
+var u=l.match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/|live\/)([\w-]{11})/);
+if(u){var nm=l.indexOf('|')>-1?l.split('|').slice(1).join('|').trim():'';v={id:u[1],name:nm||'Video '+(vids.length+1),items:[],end:null};vids.push(v);return}
+if(!v)return;
+var e=l.match(new RegExp('^end\\s+'+TS,'i'));if(e){v.end=sec(e[1]);return}
+var m=l.match(RX);if(m&&m[3])v.items.push({s:sec(m[1]),e:m[2]?sec(m[2]):null,t:m[3].replace(/^[*_\s]+|[*_\s]+$/g,'')})
+});
+vids.forEach(function(v){
+v.items.sort(function(a,b){return a.s-b.s});
+v.items.forEach(function(it,i){
+var nx=v.items[i+1],e=it.e||(nx?nx.s:(v.end||it.s+600));
+if(e<=it.s)e=it.s+300;
+var d=e-it.s,n=d>tg*1.25?Math.ceil(d/tg):1;
+for(var p=0;p<n;p++){
+var a=it.s+Math.floor(d/n*p),b=p==n-1?e:it.s+Math.floor(d/n*(p+1));
+out.push({vid:v.id,vn:v.name,s:a,e:b,t:it.t+(n>1?' (part '+(p+1)+'/'+n+')':''),k:v.id+'_'+a})
+}})});
+return out
+}
+function plan(ts){
+var tg=S.tgt*60,days=[],cur=[],sum=0;
+ts.forEach(function(t){
+var d=t.e-t.s;
+if(cur.length&&sum+d>tg){
+if(sum+d-tg<tg-sum&&sum+d<=tg*1.25){cur.push(t);sum+=d;return}
+days.push(cur);cur=[];sum=0}
+cur.push(t);sum+=d});
+if(cur.length)days.push(cur);return days
+}
+function cur(){return flat.find(function(t){return t.k===S.cur})}
+function idx(){return flat.findIndex(function(t){return t.k===S.cur})}
+function dayOf(k){for(var i=0;i<S.days.length;i++)if(S.days[i].some(function(t){return t.k===k}))return i;return 0}
+function render(){
+flat=[].concat.apply([],S.days);
+S.day=Math.min(S.day||0,S.days.length-1);
+var tabs=$('tabs');tabs.innerHTML='';
+S.days.forEach(function(d,i){
+var b=document.createElement('button'),all=d.every(function(t){return S.done[t.k]});
+b.textContent='Day '+(i+1)+(all?' ✓':'');b.className=i===S.day?'on':'';
+b.onclick=function(){S.day=i;save();render()};tabs.appendChild(b)});
+var dd=S.days[S.day]||[],tot=dd.reduce(function(a,t){return a+t.e-t.s},0),base=0;
+for(var i=0;i<S.day;i++)base+=S.days[i].length;
+$('pt').textContent='Day '+(S.day+1)+' · '+mins(tot);
+var nd=flat.filter(function(t){return S.done[t.k]}).length;
+$('prog').textContent='Lesson '+(idx()+1)+' of '+flat.length+' · '+nd+' done';
+var ls=$('ls');ls.innerHTML='';
+dd.forEach(function(t,j){
+var r=document.createElement('div');r.className='l'+(t.k===S.cur?' on':'')+(S.done[t.k]?' done':'');
+var n=document.createElement('span');n.className='n';n.textContent=base+j+1;
+var th=document.createElement('span');th.className='th';th.style.backgroundImage='url(https://i.ytimg.com/vi/'+t.vid+'/mqdefault.jpg)';
+var du=document.createElement('b');du.textContent=mins(t.e-t.s);th.appendChild(du);
+var tt=document.createElement('span');tt.className='tt';tt.textContent=t.t;
+var ck=document.createElement('span');ck.className='ck';ck.textContent=S.done[t.k]?'✓':'';
+[n,th,tt,ck].forEach(function(x){r.appendChild(x)});
+r.onclick=function(){play(t.k)};ls.appendChild(r)});
+var c=cur();$('dn').textContent=c&&S.done[c.k]?'✓ Completed (undo)':'Mark as completed';
+$('au').checked=S.auto
+}
+function msg(t){$('msgt').innerHTML=t;$('msg').style.display=t?'grid':'none'}
+function play(k){
+var t=flat.find(function(x){return x.k===k});if(!t)return;
+S.cur=k;S.day=dayOf(k);fired=false;save();render();msg('');
+$('ttl').textContent=t.t;$('dur').textContent='Duration '+mins(t.e-t.s);$('rng').textContent=fmt(t.s)+' → '+fmt(t.e);$('vn').textContent=t.vn;
+loadSeg(t)
+}
+function loadSeg(t){
+loadedAt=Date.now();
+if(!window.YT||!YT.Player)return;
+if(!P){
+P=new YT.Player('yt',{videoId:t.vid,playerVars:{controls:0,disablekb:1,fs:0,rel:0,modestbranding:1,iv_load_policy:3,playsinline:1,autoplay:1,start:t.s,end:t.e},
+events:{onReady:function(){ready=true;P.setPlaybackRate(S.rate);S.mute?P.mute():P.unMute();ui()},onStateChange:sc,onError:function(e){
+var c=e.data;msg('<b>Player error '+c+'</b><br>'+(c==153||c==152?'The page must be opened over http (e.g. localhost), not by double-clicking the file.':'This video does not allow embedding.')+'<br><a style="color:#a9c24f" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+t.vid+'&t='+t.s+'s">Open on YouTube</a>')}}})
+}else if(ready){P.loadVideoById({videoId:t.vid,startSeconds:t.s,endSeconds:t.e})}
+}
+window.onYouTubeIframeAPIReady=function(){var c=cur();if(c&&!P)loadSeg(c)};
+function sc(e){
+if(e.data===1){P.setPlaybackRate(S.rate)}
+if(e.data===0)segEnd();
+ui()
+}
+function ui(){if(!ready)return;var st=P.getPlayerState();$('pp').textContent=st===1?'❚❚':'▶';$('sp').textContent=S.rate+'x';$('mu').textContent=S.mute?'🔇':'🔊'}
+function segEnd(){
+if(fired)return;fired=true;
+var c=cur();if(!c)return;
+try{P.pauseVideo()}catch(e){}
+S.done[c.k]=true;save();render();ui();
+var i=idx();if(S.auto&&i<flat.length-1)setTimeout(function(){play(flat[i+1].k)},900)
+}
+setInterval(function(){
+if(!ready||!S.cur)return;var c=cur();if(!c)return;
+var st=P.getPlayerState();if(st!==1&&st!==2)return;
+var t=P.getCurrentTime(),d=c.e-c.s,rel=Math.min(Math.max(t-c.s,0),d);
+$('sk').value=Math.round(rel/d*1000);$('tm').textContent=fmt(rel)+' / '+fmt(d);
+if(st===1&&!fired&&Date.now()-loadedAt>2000&&t>=c.e-0.3)segEnd()
+},250);
+function toggle(){if(!ready)return;P.getPlayerState()===1?P.pauseVideo():P.playVideo()}
+function seekBy(x){var c=cur();if(!ready||!c)return;P.seekTo(Math.min(Math.max(P.getCurrentTime()+x,c.s),c.e-1),true)}
+function go(d){var i=idx()+d;if(i>=0&&i<flat.length)play(flat[i].k)}
+function fsw(){var p=$('pl'),w=p.parentNode;var el=w;document.fullscreenElement?document.exitFullscreen():(el.requestFullscreen&&el.requestFullscreen())}
+$('shield').onclick=toggle;$('pp').onclick=toggle;
+$('b10').onclick=function(){seekBy(-10)};$('f10').onclick=function(){seekBy(10)};
+$('sk').oninput=function(){var c=cur();if(ready&&c)P.seekTo(c.s+this.value/1000*(c.e-c.s),true)};
+$('sp').onclick=function(){S.rate=RATES[(RATES.indexOf(S.rate)+1)%RATES.length];if(ready)P.setPlaybackRate(S.rate);save();ui()};
+function mute(){S.mute=!S.mute;if(ready)S.mute?P.mute():P.unMute();save();ui()}
+$('mu').onclick=mute;$('fs').onclick=fsw;
+$('prev').onclick=function(){go(-1)};$('nx').onclick=function(){go(1)};
+$('dn').onclick=function(){var c=cur();if(!c)return;S.done[c.k]=!S.done[c.k];save();render();if(S.done[c.k]&&idx()<flat.length-1)go(1)};
+$('au').onchange=function(){S.auto=this.checked;save()};
+$('focusb').onclick=function(){document.body.classList.add('focus')};
+$('exitf').onclick=function(){document.body.classList.remove('focus')};
+document.addEventListener('keydown',function(e){
+if(/INPUT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='checkbox'&&e.target.type!=='range')return;
+if($('app').hidden)return;
+if(e.key===' '){e.preventDefault();toggle()}
+else if(e.key==='ArrowLeft')seekBy(-10);else if(e.key==='ArrowRight')seekBy(10);
+else if(e.key==='f'||e.key==='F')document.body.classList.toggle('focus');
+else if(e.key==='m'||e.key==='M')mute();
+else if(e.key==='Escape')document.body.classList.remove('focus')
+});
+function build(){
+S.raw=$('raw').value;S.tgt=Math.max(20,+$('tgt').value||90);
+var ts=parse(S.raw);
+if(!ts.length){$('err').textContent='No topics found. Each video needs a YouTube link line followed by lines like "12:30 Topic name".';return}
+$('err').textContent='';S.days=plan(ts);
+var keys={};ts.forEach(function(t){keys[t.k]=1});
+Object.keys(S.done).forEach(function(k){if(!keys[k])delete S.done[k]});
+if(!keys[S.cur])S.cur=null;
+save();show()
+}
+function show(){
+$('setup').hidden=true;$('app').hidden=false;render();
+var c=cur()||flat.find(function(t){return !S.done[t.k]})||flat[0];
+if(c){S.cur=c.k;S.day=dayOf(c.k);render();$('ttl').textContent=c.t;$('dur').textContent='Duration '+mins(c.e-c.s);$('rng').textContent=fmt(c.s)+' → '+fmt(c.e);$('vn').textContent=c.vn;loadedAt=Date.now();
+msg('<button class="p" id="st">▶ Start lesson</button>');$('st').onclick=function(){play(c.k)}}
+}
+$('build').onclick=build;
+$('edit').onclick=function(){$('app').hidden=true;$('setup').hidden=false;document.body.classList.remove('focus');try{P&&P.pauseVideo()}catch(e){}};
+load();$('raw').value=S.raw||'';$('tgt').value=S.tgt||90;
+var s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=function(){msg('Could not load the YouTube player script. Check your internet connection or ad-blocker.')};document.head.appendChild(s);
+if(S.days&&S.days.length)show()
+})();
+</script>
+</body>
+</html>
