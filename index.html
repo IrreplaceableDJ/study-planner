@@ -118,8 +118,9 @@ END 1:45:00"></textarea>
 <div class="cbar">
 <button id="pp">▶</button><button id="b10">↺10</button><button id="f10">10↻</button>
 <span class="tm" id="tm">0:00 / 0:00</span><input type="range" id="sk" min="0" max="1000" value="0">
-<button id="sp">1x</button><button id="mu">🔊</button><button id="fs">⛶</button>
+<button id="cc" title="Captions on/off" style="opacity:.5">CC</button><button id="cl" title="Let me click the video (to skip ads)" style="opacity:.6">🖱</button><button id="sp">1x</button><button id="mu">🔊</button><button id="fs">⛶</button>
 </div>
+<div id="adb" class="pill" style="display:none;margin-top:10px">Ad playing: click “Skip” on the video when it appears</div>
 <h2 class="ttl" id="ttl"></h2>
 <div><span class="pill" id="dur"></span><span class="pill" id="rng"></span><span class="hint" id="vn"></span></div>
 <div class="row"><button class="p" id="dn">Mark as completed</button><button id="prev">‹ Prev</button><button id="nx">Next ›</button>
@@ -138,7 +139,7 @@ END 1:45:00"></textarea>
 
 <script>
 (function(){
-var K='fsp_v3',D={courses:[],active:null,rate:1,mute:false,auto:true},C=null,flat=[],P=null,ready=false,fired=false,loadedAt=0,tab='l',editing=null,tick=0,want=null;
+var K='fsp_v3',D={courses:[],active:null,rate:1,mute:false,auto:true,cc:false},C=null,flat=[],P=null,ready=false,fired=false,loadedAt=0,tab='l',editing=null,tick=0,want=null,manual=false,lastAd=false;
 var RATES=[1,1.25,1.5,1.75,2,0.75],DC=['var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)','var(--c6)'];
 var $=function(i){return document.getElementById(i)};
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
@@ -317,14 +318,15 @@ function loadSeg(t){
 loadedAt=Date.now();var st=startFor(t);
 if(!window.YT||!YT.Player){want=t;return}
 if(!P){
-P=new YT.Player('yt',{videoId:t.vid,playerVars:{controls:0,disablekb:1,fs:0,rel:0,modestbranding:1,iv_load_policy:3,playsinline:1,autoplay:1,start:st,end:t.e},
+P=new YT.Player('yt',{videoId:t.vid,playerVars:{cc_load_policy:0,controls:0,disablekb:1,fs:0,rel:0,modestbranding:1,iv_load_policy:3,playsinline:1,autoplay:1,start:st,end:t.e},
 events:{onReady:function(){ready=true;P.setPlaybackRate(D.rate);D.mute?P.mute():P.unMute();ui()},onStateChange:sc,onError:function(e){
 var c=e.data;msg('<b>Player error '+c+'</b><br>'+(c==153||c==152?'Open this page over https/localhost, not as a local file.':'This video does not allow embedding.')+'<br><a style="color:#a8cf55" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+t.vid+'&t='+t.s+'s">Open on YouTube</a>')}}})
 }else if(ready){P.loadVideoById({videoId:t.vid,startSeconds:st,endSeconds:t.e})}
 }
 window.onYouTubeIframeAPIReady=function(){if(want){var t=want;want=null;loadSeg(t)}};
-function sc(e){if(e.data===1)P.setPlaybackRate(D.rate);if(e.data===0)segEnd();ui()}
-function ui(){if(!ready)return;$('pp').textContent=P.getPlayerState()===1?'❚❚':'▶';$('sp').textContent=D.rate+'x';$('mu').textContent=D.mute?'🔇':'🔊'}
+function ccx(){try{D.cc?P.loadModule('captions'):P.unloadModule('captions')}catch(e){}}
+function sc(e){if(e.data===1){P.setPlaybackRate(D.rate);ccx();setTimeout(ccx,800)}if(e.data===0)segEnd();ui()}
+function ui(){if(!ready)return;$('pp').textContent=P.getPlayerState()===1?'❚❚':'▶';$('sp').textContent=D.rate+'x';$('mu').textContent=D.mute?'🔇':'🔊';$('cc').style.opacity=D.cc?1:.5}
 function segEnd(){
 if(fired||!C)return;fired=true;var c=cur();if(!c)return;
 try{P.pauseVideo()}catch(e){}
@@ -334,6 +336,7 @@ var i=idx();if(D.auto&&i<flat.length-1)setTimeout(function(){if(C&&!fired===fals
 setInterval(function(){
 if(!ready||!C||$('course').hidden)return;var c=cur();if(!c)return;
 var st=P.getPlayerState();if(st!==1&&st!==2)return;
+var dur=P.getDuration(),ad=dur>0&&dur<c.e-5;setAd(ad);if(ad)return;
 var t=P.getCurrentTime(),d=c.e-c.s,rel=Math.min(Math.max(t-c.s,0),d);
 $('sk').value=Math.round(rel/d*1000);$('tm').textContent=fmt(rel)+' / '+fmt(d);
 if(st===1&&!fired&&Date.now()-loadedAt>2000){
@@ -341,6 +344,7 @@ if(t>=c.e-0.3)segEnd();
 else if(++tick%20===0&&t>c.s){C.pos[c.k]=Math.round(t);save()}}
 },250);
 window.addEventListener('pagehide',function(){try{if(C&&ready){var c=cur(),t=P.getCurrentTime();if(c&&!C.done[c.k]&&t>c.s)C.pos[c.k]=Math.round(t);save()}}catch(e){}});
+function setAd(a){lastAd=a;$('shield').style.pointerEvents=(a||manual)?'none':'auto';$('adb').style.display=a?'inline-block':'none'}
 function toggle(){if(!ready)return;P.getPlayerState()===1?P.pauseVideo():P.playVideo()}
 function seekBy(x){var c=cur();if(!ready||!c)return;P.seekTo(Math.min(Math.max(P.getCurrentTime()+x,c.s),c.e-1),true)}
 function go(d){var i=idx()+d;if(i>=0&&i<flat.length)play(flat[i].k)}
@@ -350,6 +354,8 @@ $('b10').onclick=function(){seekBy(-10)};$('f10').onclick=function(){seekBy(10)}
 $('sk').oninput=function(){var c=cur();if(ready&&c)P.seekTo(c.s+this.value/1000*(c.e-c.s),true)};
 $('sp').onclick=function(){D.rate=RATES[(RATES.indexOf(D.rate)+1)%RATES.length];if(ready)P.setPlaybackRate(D.rate);save();ui()};
 $('mu').onclick=mute;
+$('cc').onclick=function(){D.cc=!D.cc;save();ccx();ui()};
+$('cl').onclick=function(){manual=!manual;this.style.opacity=manual?1:.6;setAd(lastAd)};
 $('fs').onclick=function(){var el=document.querySelector('.mainc');document.fullscreenElement?document.exitFullscreen():el.requestFullscreen&&el.requestFullscreen()};
 $('prev').onclick=function(){go(-1)};$('nx').onclick=function(){go(1)};
 $('dn').onclick=function(){var c=cur();if(!c)return;C.done[c.k]=!C.done[c.k];save();render();recents();if(C.done[c.k]&&idx()<flat.length-1)go(1)};
